@@ -1,0 +1,5 @@
+# type_enemy count interval_sec route_id
+INFANTRY 12 0.8 0
+DRONE 6 1.2 1
+ARMOR 3 2.5 0
+EW 2 3.0 0
