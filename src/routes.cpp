@@ -60,38 +60,48 @@ Vec2f RouteFollower::screen_position(const Route& route, const IsoGrid& grid) co
 
 void RouteFollower::advance(const Route& route, float speed_cells_per_sec, float dt_sec) noexcept {
     if (reached_goal || route.waypoints.size() < 2) {
-        reached_goal = true;
-        return;
-    }
-    if (!(speed_cells_per_sec > 0.0f) || !(dt_sec > 0.0f) ||
-        !std::isfinite(speed_cells_per_sec) || !std::isfinite(dt_sec)) {
+        if (route.waypoints.size() == 1) {
+            reached_goal = true;
+        }
         return;
     }
 
+    if (!(dt_sec > 0.0f) || !(speed_cells_per_sec > 0.0f)) {
+        return;
+    }
+
+    constexpr float kZeroSegmentEps = 1e-4f;
     float remaining = speed_cells_per_sec * dt_sec;
+    const std::size_t segment_count = route.waypoints.size() - 1;
 
-    while (remaining > 0.0f && segment_index + 1 < route.waypoints.size()) {
+    while (remaining > 0.0f && segment_index < segment_count) {
         const GridPos a = route.waypoints[segment_index];
         const GridPos b = route.waypoints[segment_index + 1];
-
         const float dx = static_cast<float>(b.x - a.x);
         const float dy = static_cast<float>(b.y - a.y);
-        const float seg_len = std::max(0.0001f, std::hypot(dx, dy));
+        const float seg_len = std::hypot(dx, dy);
 
-        const float left_on_seg = (1.0f - segment_progress) * seg_len;
-        if (remaining < left_on_seg) {
+        // Нульовий сегмент: миттєво переходимо до наступного без витрат дистанції
+        if (seg_len <= kZeroSegmentEps) {
+            ++segment_index;
+            segment_progress = 0.0f;
+            continue;
+        }
+
+        const float dist_left_in_seg = seg_len * (1.0f - segment_progress);
+        if (remaining < dist_left_in_seg) {
             segment_progress += remaining / seg_len;
             remaining = 0.0f;
         } else {
-            remaining -= left_on_seg;
+            remaining -= dist_left_in_seg;
             ++segment_index;
             segment_progress = 0.0f;
         }
     }
 
-    if (segment_index + 1 >= route.waypoints.size()) {
-        segment_index = route.waypoints.size() - 1;
-        segment_progress = 0.0f;
+    if (segment_index >= segment_count) {
+        segment_index = segment_count - 1;
+        segment_progress = 1.0f;
         reached_goal = true;
     }
 }

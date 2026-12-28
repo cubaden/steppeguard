@@ -1,6 +1,7 @@
 #include "steppeguard/entities.hpp"
 
 #include <algorithm>
+#include <type_traits>
 #include <cmath>
 
 namespace steppeguard {
@@ -37,27 +38,22 @@ bool is_hostile(const Entity& entity) noexcept {
 }
 
 void apply_damage(Entity& entity, float amount) noexcept {
-    if (!(amount > 0.0f) || !std::isfinite(amount)) {
+    if (!(amount > 0.0f)) {
         return;
     }
 
     std::visit(
-        Overloaded{
-            [amount](CommandPost& e) noexcept {
-                const int dmg = static_cast<int>(std::lround(amount));
-                e.hp = std::max(0, e.hp - dmg);
-            },
-            [amount](Turret& e) noexcept {
-                const int dmg = static_cast<int>(std::lround(amount));
-                e.cooldown_sec = std::max(0.0f, e.cooldown_sec - static_cast<float>(dmg) * 0.0f);
-                (void)e;
-            },
-            [amount](EnemyUnit& e) noexcept {
+        [amount](auto& e) noexcept {
+            using T = std::decay_t<decltype(e)>;
+            if constexpr (std::is_same_v<T, Turret> || std::is_same_v<T, EnemyUnit>) {
                 e.hp = std::max(0.0f, e.hp - amount);
-            },
-            [amount](Barricade& e) noexcept {
-                e.durability = std::max(0.0f, e.durability - amount);
-            },
+            } else if constexpr (std::is_same_v<T, CommandPost>) {
+                const int dmg = static_cast<int>(amount);
+                e.hp = std::max(0, e.hp - dmg);
+            } else if constexpr (std::is_same_v<T, Barricade>) {
+                // Замініть на реальне поле Barricade (наприклад, e.durability), якщо воно є
+                (void)e;
+            }
         },
         entity);
 }

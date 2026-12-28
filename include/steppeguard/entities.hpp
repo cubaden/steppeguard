@@ -29,6 +29,7 @@ namespace steppeguard
         TowerKind kind{TowerKind::MachineGun};
         int level{1};
         float cooldown_sec{0.0f};
+        float hp{100.0f};
     };
 
     struct EnemyUnit
